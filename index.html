@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Home Net 🛜</title>
+<meta name="theme-color" content="#0e131e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Home Net">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e131e; --bg2:#121828; --surface:#182034; --surface2:#1e283f;
+    --line:#2b3750; --line2:#3a4a68;
+    --signal:#6aa9ff; --signal-dim:#3f6fb5;
+    --text:#e6ecf7; --soft:#8d9bb5; --dim:#5f6d87;
+    --warn:#f0b429; --danger:#e5716f; --ok:#5fd1a0;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    background:radial-gradient(120% 60% at 50% 0%, #16203a 0%, transparent 60%), var(--bg);
+    color:var(--text);
+    font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;
+    min-height:100dvh; padding-bottom:44px;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+
+  header{padding:30px 20px 0;text-align:center;}
+  .eyebrow{font-family:'Space Grotesk',sans-serif;font-size:.66rem;
+           letter-spacing:.34em;color:var(--signal-dim);text-transform:uppercase;}
+  h1{font-family:'Space Grotesk',sans-serif;font-size:1.5rem;font-weight:600;
+     letter-spacing:.02em;margin-top:7px;}
+  .place{font-size:.76rem;color:var(--soft);letter-spacing:.1em;margin-top:5px;}
+  .headline{margin:22px auto 0;display:flex;align-items:baseline;justify-content:center;gap:10px;}
+  .count{font-family:'JetBrains Mono',monospace;font-size:3.6rem;font-weight:700;
+         line-height:1;color:var(--signal);text-shadow:0 0 34px rgba(106,169,255,.35);}
+  .count-unit{font-size:.85rem;color:var(--soft);letter-spacing:.16em;}
+  .headline-sub{text-align:center;font-size:.72rem;color:var(--dim);
+                letter-spacing:.06em;margin-top:10px;line-height:1.8;}
+
+  nav{display:flex;gap:6px;justify-content:center;padding:22px 14px 0;flex-wrap:wrap;}
+  .tab{font-family:'Space Grotesk',sans-serif;font-size:.78rem;letter-spacing:.03em;
+       font-weight:500;background:transparent;border:1px solid var(--line);color:var(--soft);
+       border-radius:8px;padding:9px 14px;cursor:pointer;transition:all .2s;}
+  .tab.on{border-color:var(--signal);color:var(--signal);background:rgba(106,169,255,.08);}
+  .tab:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,
+  textarea:focus-visible{outline:2px solid var(--signal);outline-offset:2px;}
+
+  main{padding:22px 18px 0;max-width:640px;margin:0 auto;}
+  .hidden{display:none !important;}
+  .sect-label{font-family:'Space Grotesk',sans-serif;font-size:.62rem;letter-spacing:.28em;
+              color:var(--dim);text-transform:uppercase;margin-bottom:12px;}
+
+  .scanbar{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+    padding:11px 13px;margin-bottom:18px;font-size:.74rem;color:var(--soft);}
+  .scanbar .when{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--dim);}
+  .pull{background:var(--signal);color:#0b1220;border:none;border-radius:8px;
+        padding:8px 14px;font-family:'Space Grotesk',sans-serif;font-weight:600;
+        font-size:.74rem;cursor:pointer;flex:0 0 auto;}
+  .pull:disabled{opacity:.5;}
+
+  /* 配線図 */
+  .bus{position:relative;padding-left:30px;}
+  .bus::before{content:'';position:absolute;left:10px;top:6px;bottom:14px;width:2px;
+    background:linear-gradient(180deg,var(--signal-dim),var(--line));}
+  .bus-head{position:relative;margin-bottom:14px;font-family:'JetBrains Mono',monospace;
+    font-size:.72rem;color:var(--signal);letter-spacing:.05em;}
+  .bus-head::before{content:'';position:absolute;left:-25px;top:4px;width:11px;height:11px;
+    border-radius:50%;background:var(--signal);box-shadow:0 0 12px rgba(106,169,255,.7);}
+  .node{position:relative;margin-bottom:10px;}
+  .node::before{content:'';position:absolute;left:-20px;top:25px;width:14px;height:2px;background:var(--line2);}
+  .node::after{content:'';position:absolute;left:-24px;top:21px;width:9px;height:9px;
+    border-radius:50%;background:var(--bg);border:2px solid var(--line2);}
+  .node.named::after{border-color:var(--signal);background:var(--signal);}
+  .node.newdev::after{border-color:var(--warn);background:var(--warn);}
+  .node.flagged::after{border-color:var(--danger);background:var(--danger);
+    box-shadow:0 0 10px rgba(229,113,111,.6);}
+
+  /* 締め出しガイド */
+  .guide{margin-top:12px;border-top:1px solid var(--line);padding-top:13px;}
+  .guide-q{font-size:.72rem;color:var(--dim);letter-spacing:.1em;margin-bottom:9px;}
+  .maker-row{display:flex;flex-wrap:wrap;gap:6px;}
+  .maker{font-family:inherit;font-size:.7rem;background:transparent;
+    border:1px solid var(--line);color:var(--soft);border-radius:999px;
+    padding:5px 11px;cursor:pointer;transition:all .2s;}
+  .maker.on{border-color:var(--danger);color:var(--danger);background:rgba(229,113,111,.1);}
+  .steps{margin-top:13px;}
+  .steps-head{display:flex;align-items:center;gap:8px;font-size:.74rem;
+    color:var(--text);margin-bottom:4px;}
+  .steps-mode{font-size:.62rem;border:1px solid var(--line);border-radius:999px;
+    padding:2px 8px;color:var(--dim);flex:0 0 auto;}
+  .steps-url{font-family:'JetBrains Mono',monospace;font-size:.7rem;
+    color:var(--signal);text-decoration:none;}
+  .steps ol{margin:10px 0 0 17px;padding:0;}
+  .steps li{font-size:.78rem;color:var(--soft);line-height:1.75;margin-bottom:6px;}
+  .steps li b{color:var(--text);font-weight:500;}
+  .steps-warn{margin-top:12px;background:rgba(229,113,111,.08);
+    border:1px solid rgba(229,113,111,.3);border-radius:9px;padding:11px 12px;
+    font-size:.73rem;color:var(--soft);line-height:1.75;}
+  .steps-warn b{color:var(--danger);}
+  .copy-mac{margin-top:11px;}
+
+  .dev{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:13px 14px;}
+  .node.newdev .dev{border-color:rgba(240,180,41,.42);}
+  .node.flagged .dev{border-color:rgba(229,113,111,.5);background:#1d1a24;}
+  .dev-top{display:flex;align-items:center;gap:9px;}
+  .dev-icon{font-size:1.15rem;line-height:1;}
+  .dev-name{font-size:.94rem;font-weight:500;flex:1;}
+  .dev-name.unset{color:var(--warn);}
+  .dev-type{font-size:.63rem;color:var(--dim);letter-spacing:.08em;
+            border:1px solid var(--line);border-radius:999px;padding:2px 8px;flex:0 0 auto;}
+  .dev-meta{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px 14px;
+            font-family:'JetBrains Mono',monospace;font-size:.69rem;color:var(--soft);}
+  .dev-meta .k{color:var(--dim);}
+  .dev-vendor{color:var(--signal-dim);}
+  .dev-actions{margin-top:11px;display:flex;gap:7px;}
+  .mini{background:transparent;border:1px solid var(--line);color:var(--soft);
+        font-size:.7rem;border-radius:7px;padding:5px 11px;cursor:pointer;
+        font-family:inherit;transition:all .2s;}
+  .mini:active{border-color:var(--signal);color:var(--signal);}
+
+  .empty{text-align:center;color:var(--dim);font-size:.8rem;line-height:2;
+         padding:32px 14px;border:1px dashed var(--line);border-radius:12px;}
+
+  .panel{background:var(--surface);border:1px solid var(--line);
+         border-radius:12px;padding:16px;margin-top:14px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:.64rem;letter-spacing:.18em;color:var(--dim);
+    margin-bottom:6px;text-transform:uppercase;font-family:'Space Grotesk',sans-serif;}
+  input,select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);
+    color:var(--text);border-radius:8px;padding:10px 11px;font-size:.86rem;font-family:inherit;}
+  input.mono{font-family:'JetBrains Mono',monospace;font-size:.78rem;}
+  .btn{width:100%;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:.86rem;
+    letter-spacing:.05em;background:var(--signal);color:#0b1220;border:none;
+    border-radius:9px;padding:12px;cursor:pointer;transition:transform .12s;}
+  .btn:active{transform:scale(.985);}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--soft);}
+  .btn-row{display:flex;gap:9px;}
+  .note{font-size:.72rem;color:var(--dim);line-height:1.8;margin-top:14px;}
+
+  /* 速度 */
+  .gauge{text-align:center;padding:20px 0 14px;}
+  .gauge-num{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:3.2rem;
+             line-height:1;color:var(--signal);}
+  .gauge-num.idle{color:var(--dim);}
+  .gauge-unit{font-size:.78rem;color:var(--soft);letter-spacing:.2em;margin-top:8px;}
+  .gauge-phase{font-size:.72rem;color:var(--dim);margin-top:14px;min-height:1.2em;letter-spacing:.05em;}
+  .track{height:3px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:16px;}
+  .track span{display:block;height:100%;width:0;background:var(--signal);transition:width .3s;}
+  .results{display:flex;gap:10px;margin-top:20px;}
+  .res{flex:1;background:var(--surface);border:1px solid var(--line);
+       border-radius:10px;padding:13px;text-align:center;}
+  .res-k{font-size:.58rem;letter-spacing:.16em;color:var(--dim);text-transform:uppercase;
+         font-family:'Space Grotesk',sans-serif;}
+  .res-v{font-family:'JetBrains Mono',monospace;font-size:1.1rem;margin-top:7px;font-weight:500;}
+
+  /* 診断 */
+  .score-wrap{text-align:center;padding:6px 0 20px;}
+  .score-num{font-family:'JetBrains Mono',monospace;font-size:3.4rem;font-weight:700;line-height:1;}
+  .score-max{font-size:1rem;color:var(--dim);}
+  .score-label{font-size:.75rem;letter-spacing:.1em;margin-top:10px;line-height:1.7;}
+  .score-bar{height:6px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:16px;}
+  .score-bar span{display:block;height:100%;width:0;transition:width .5s,background .5s;}
+  .chk-group{margin-top:20px;}
+  .chk-head{font-family:'Space Grotesk',sans-serif;font-size:.62rem;letter-spacing:.24em;
+            color:var(--dim);text-transform:uppercase;margin-bottom:9px;}
+  .chk{display:flex;gap:11px;align-items:flex-start;background:var(--surface);
+       border:1px solid var(--line);border-radius:10px;padding:12px 13px;margin-bottom:8px;
+       cursor:pointer;transition:border-color .2s;}
+  .chk.on{border-color:rgba(95,209,160,.45);}
+  .chk-box{flex:0 0 18px;height:18px;border-radius:5px;margin-top:1px;
+           border:1.5px solid var(--line2);display:flex;align-items:center;
+           justify-content:center;font-size:.7rem;color:#0b1220;}
+  .chk.on .chk-box{background:var(--ok);border-color:var(--ok);}
+  .chk-body{flex:1;}
+  .chk-title{font-size:.83rem;line-height:1.5;}
+  .chk-why{font-size:.7rem;color:var(--dim);margin-top:5px;line-height:1.6;}
+  .chk-pt{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--dim);flex:0 0 auto;margin-top:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Home Network</div>
+  <h1>Home Net 🛜</h1>
+  <div class="place">まなみのおうち</div>
+  <div class="headline">
+    <span class="count mono" id="count">0</span>
+    <span class="count-unit">台</span>
+  </div>
+  <div class="headline-sub" id="sub">まだ読み込んでいません</div>
+</header>
+
+<nav>
+  <button class="tab on" data-v="list">端末</button>
+  <button class="tab" data-v="speed">速度</button>
+  <button class="tab" data-v="check">診断</button>
+  <button class="tab" data-v="conf">設定</button>
+</nav>
+
+<!-- ═══ 端末 ═══ -->
+<main id="v-list">
+  <div class="scanbar">
+    <span>PCが見に行った時刻 <span class="when" id="scanWhen">—</span></span>
+    <button class="pull" id="pullBtn">読み込む</button>
+  </div>
+  <div class="sect-label">接続の見取り図</div>
+  <div class="bus">
+    <div class="bus-head" id="busHead">ROUTER / 親機</div>
+    <div id="devices"></div>
+  </div>
+  <div class="panel hidden" id="form"></div>
+</main>
+
+<!-- ═══ 速度 ═══ -->
+<main id="v-speed" class="hidden">
+  <div class="gauge">
+    <div class="gauge-num idle mono" id="spNum">--</div>
+    <div class="gauge-unit">Mbps ダウンロード</div>
+    <div class="track"><span id="spTrack"></span></div>
+    <div class="gauge-phase" id="spPhase">回線の速さを測ります</div>
+  </div>
+  <button class="btn" id="spGo">計測をはじめる</button>
+  <div class="results">
+    <div class="res"><div class="res-k">応答</div><div class="res-v mono" id="spPing">--</div></div>
+    <div class="res"><div class="res-k">ゆらぎ</div><div class="res-v mono" id="spJit">--</div></div>
+    <div class="res"><div class="res-k">下り</div><div class="res-v mono" id="spDown">--</div></div>
+  </div>
+  <div class="note">
+    測定にはCloudflareの計測サーバーを使います。おうちのWiFiに繋いだ状態で測ってください。
+    電波の位置や時間帯で数値は変わるので、同じ場所で何度か測ると傾向が見えます。
+  </div>
+</main>
+
+<!-- ═══ 診断 ═══ -->
+<main id="v-check" class="hidden">
+  <div class="score-wrap">
+    <div><span class="score-num mono" id="scNum">0</span><span class="score-max"> / 100</span></div>
+    <div class="score-label" id="scLabel">まだ何も確認していません</div>
+    <div class="score-bar"><span id="scBar"></span></div>
+  </div>
+  <div id="checks"></div>
+  <div class="note">
+    これは自己申告のチェックです。アプリがルーターを覗いて判定しているわけではありません。
+    ルーターの設定画面を開きながら、ひとつずつ確認していくと確実です。
+  </div>
+</main>
+
+<!-- ═══ 設定 ═══ -->
+<main id="v-conf" class="hidden">
+  <div class="sect-label">PCとのつなぎ目</div>
+  <div class="panel">
+    <div class="field"><label>Gist ID</label>
+      <input class="mono" id="c-gist" placeholder="a1b2c3d4e5f6..."></div>
+    <div class="field"><label>アクセストークン</label>
+      <input class="mono" id="c-token" type="password" placeholder="github_pat_..."></div>
+    <div class="field"><label>ファイル名</label>
+      <input class="mono" id="c-file" placeholder="homenet.json"></div>
+    <button class="btn" id="c-save">保存する</button>
+    <div class="note">
+      PCで <b>Get-HomeNet.ps1</b> を走らせると、この Gist に家の中の端末一覧が置かれます。
+      アプリはそれを読むだけです。トークンは gist の権限だけで足ります。
+    </div>
+  </div>
+
+  <div class="sect-label" style="margin-top:26px">ルーターの管理画面</div>
+  <div class="panel">
+    <div class="field"><label>アドレス</label>
+      <input class="mono" id="c-router" placeholder="192.168.1.1"></div>
+    <div class="btn-row">
+      <button class="btn ghost" id="c-open">開く</button>
+      <button class="btn" id="c-rsave">保存する</button>
+    </div>
+  </div>
+
+  <div class="sect-label" style="margin-top:26px">お試し</div>
+  <div class="panel">
+    <button class="btn ghost" id="c-demo">サンプルの家を表示する</button>
+    <div class="note">PCの用意がまだでも、見た目だけ確認できます。</div>
+  </div>
+</main>
+
+<script>
+/* ══════ 保存 ══════ */
+const KEY="home-net-v2";
+let db={ conf:{gist:"",token:"",file:"homenet.json",router:"192.168.1.1"},
+         labels:{}, flags:{}, checks:{}, scan:null };
+try{ const r=localStorage.getItem(KEY); if(r) db=Object.assign(db,JSON.parse(r)); }catch(e){}
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(db)); }catch(e){} }
+
+/* ══════ 端末の種類 ══════ */
+const TYPES=[
+  {id:"iphone", label:"iPhone",     icon:"📱"},
+  {id:"ipad",   label:"iPad",       icon:"📲"},
+  {id:"mac",    label:"Mac",        icon:"🖥"},
+  {id:"pc",     label:"PC",         icon:"🖥"},
+  {id:"laptop", label:"ノートPC",   icon:"💻"},
+  {id:"ps",     label:"PlayStation",icon:"🎮"},
+  {id:"switch", label:"Switch",     icon:"🎮"},
+  {id:"tv",     label:"テレビ",     icon:"📺"},
+  {id:"audio",  label:"オーディオ", icon:"🔊"},
+  {id:"printer",label:"プリンター", icon:"🖨"},
+  {id:"smart",  label:"スマート家電",icon:"💡"},
+  {id:"router", label:"ルーター",   icon:"📡"},
+  {id:"other",  label:"その他",     icon:"❓"},
+];
+const typeOf=id=>TYPES.find(t=>t.id===id)||TYPES[TYPES.length-1];
+
+/* ══════ MACの先頭から製造元を推定 ══════ */
+const OUI={
+"00:03:93":"Apple","00:0A:95":"Apple","00:1B:63":"Apple","00:25:00":"Apple","04:0C:CE":"Apple",
+"0C:3E:9F":"Apple","14:10:9F":"Apple","18:AF:8F":"Apple","1C:AB:A7":"Apple","24:A2:E1":"Apple",
+"28:6A:BA":"Apple","2C:BE:08":"Apple","30:90:AB":"Apple","34:12:98":"Apple","38:71:DE":"Apple",
+"3C:07:54":"Apple","40:6C:8F":"Apple","48:60:BC":"Apple","4C:8D:79":"Apple","50:EA:D6":"Apple",
+"54:26:96":"Apple","58:55:CA":"Apple","5C:59:48":"Apple","60:33:4B":"Apple","64:B9:E8":"Apple",
+"68:96:7B":"Apple","6C:70:9F":"Apple","70:56:81":"Apple","74:E2:F5":"Apple","78:4F:43":"Apple",
+"7C:6D:62":"Apple","80:92:9F":"Apple","84:38:35":"Apple","88:63:DF":"Apple","8C:58:77":"Apple",
+"90:72:40":"Apple","94:E9:6A":"Apple","98:5A:EB":"Apple","9C:04:EB":"Apple","A0:99:9B":"Apple",
+"A4:5E:60":"Apple","A8:66:7F":"Apple","AC:BC:32":"Apple","B0:34:95":"Apple","B4:F0:AB":"Apple",
+"B8:17:C2":"Apple","BC:52:B7":"Apple","C0:1A:DA":"Apple","C4:2C:03":"Apple","C8:2A:14":"Apple",
+"CC:08:8D":"Apple","D0:23:DB":"Apple","D4:9A:20":"Apple","D8:30:62":"Apple","DC:2B:2A":"Apple",
+"E0:AC:CB":"Apple","E4:8B:7F":"Apple","E8:80:2E":"Apple","EC:35:86":"Apple","F0:18:98":"Apple",
+"F4:37:B7":"Apple","F8:1E:DF":"Apple","FC:25:3F":"Apple",
+"00:09:BF":"Nintendo","04:03:D6":"Nintendo","18:2A:7B":"Nintendo","34:AF:2C":"Nintendo",
+"40:D2:8A":"Nintendo","58:BD:A3":"Nintendo","78:A2:A0":"Nintendo","8C:56:C5":"Nintendo",
+"98:B6:E9":"Nintendo","A4:5C:27":"Nintendo","B8:8A:EC":"Nintendo","CC:9E:00":"Nintendo",
+"DC:68:EB":"Nintendo","E0:E7:51":"Nintendo","E8:4E:CE":"Nintendo","98:41:5C":"Nintendo",
+"00:04:1F":"Sony","00:13:15":"Sony","00:15:C1":"Sony","00:19:C5":"Sony","00:1D:0D":"Sony",
+"00:1F:A7":"Sony","00:24:8D":"Sony","00:D9:D1":"Sony","28:0D:FC":"Sony","2C:CC:44":"Sony",
+"78:C8:81":"Sony","A8:E3:EE":"Sony","BC:60:A7":"Sony","C8:63:F1":"Sony","F8:D0:AC":"Sony",
+"5C:96:56":"Sony","70:9E:29":"Sony","30:F9:ED":"Sony",
+"00:16:6C":"Samsung","00:1D:25":"Samsung","08:08:C2":"Samsung","1C:5A:3E":"Samsung",
+"34:23:87":"Samsung","5C:2E:59":"Samsung","78:1F:DB":"Samsung","AC:5F:3E":"Samsung",
+"00:1A:11":"Google","3C:5A:B4":"Google","54:60:09":"Google","F4:F5:D8":"Google","F8:8F:CA":"Google",
+"44:65:0D":"Amazon","68:37:E9":"Amazon","74:C2:46":"Amazon","FC:65:DE":"Amazon","AC:63:BE":"Amazon",
+"00:15:5D":"Microsoft","28:18:78":"Microsoft","7C:1E:52":"Microsoft","98:5F:D3":"Microsoft",
+"00:1D:73":"Buffalo","10:6F:3F":"Buffalo","4C:E1:73":"Buffalo","9C:9C:1D":"Buffalo","DC:FB:02":"Buffalo",
+"00:0D:0B":"Buffalo","B0:C7:45":"Buffalo",
+"00:60:B9":"NEC","00:16:97":"NEC","2C:D0:2D":"NEC","B0:05:94":"NEC","D8:6C:E9":"NEC",
+"00:A0:B0":"IODATA","34:76:C5":"IODATA","9C:A3:BA":"IODATA",
+"14:CC:20":"TP-Link","50:C7:BF":"TP-Link","A4:2B:B0":"TP-Link","AC:84:C6":"TP-Link","C0:06:C3":"TP-Link",
+"00:1E:58":"D-Link","00:24:01":"D-Link","1C:BD:B9":"D-Link",
+"00:E0:4C":"Realtek","52:54:00":"仮想マシン","00:50:56":"VMware",
+"00:1F:3F":"ASUS","2C:56:DC":"ASUS","38:D5:47":"ASUS","AC:22:0B":"ASUS","F8:32:E4":"ASUS",
+"00:17:88":"Philips Hue","EC:B5:FA":"Philips Hue",
+"18:B4:30":"Nest","64:16:66":"Nest",
+"B8:27:EB":"Raspberry Pi","DC:A6:32":"Raspberry Pi","E4:5F:01":"Raspberry Pi",
+"00:11:32":"Synology","00:C0:B7":"NAS",
+"00:26:B0":"Elecom","6C:02:E0":"Elecom","BC:5C:4C":"Elecom"
+};
+function vendorOf(mac){
+  if(!mac) return "";
+  const p=mac.toUpperCase().slice(0,8);
+  if(OUI[p]) return OUI[p];
+  // ランダムMAC（プライベートWi-Fiアドレス）の判定
+  const second=parseInt(mac.slice(0,2),16);
+  if(!isNaN(second) && (second & 0x02)) return "ランダムMAC";
+  return "";
+}
+
+/* ══════ ルーター別・締め出しの手順 ══════ */
+const GUIDES=[
+ {id:"buffalo", name:"バッファロー", url:"192.168.11.1", mode:"許可リスト式",
+  steps:[
+   "ブラウザで <b>192.168.11.1</b> を開いて管理画面にログイン",
+   "<b>詳細設定 → 無線設定 → MACアクセス制限</b> を開く",
+   "「無線パソコンの接続」を <b>制限する</b> に変更",
+   "<b>登録リストの編集</b> から、家にある端末のMACを1台ずつ登録",
+   "締め出したい端末は登録しない（登録した端末だけが繋がります）",
+   "<b>設定</b> を押して保存"
+  ]},
+ {id:"aterm", name:"NEC Aterm", url:"192.168.10.1", mode:"許可リスト式",
+  steps:[
+   "ブラウザで <b>192.168.10.1</b> を開いて管理画面にログイン",
+   "<b>無線LAN設定 → MACアドレスフィルタリング</b> を開く",
+   "「MACアドレスフィルタリング機能」を <b>使用する</b> に変更",
+   "<b>エントリ追加</b> で、家にある端末のMACを1台ずつ登録",
+   "締め出したい端末は登録しない",
+   "<b>設定</b> → <b>保存</b> を押す"
+  ]},
+ {id:"ntt", name:"NTT ホームゲートウェイ", url:"192.168.1.1", mode:"許可リスト式",
+  steps:[
+   "ブラウザで <b>192.168.1.1</b> を開いて管理画面にログイン",
+   "<b>無線LAN設定 → MACアドレスフィルタリング設定</b> を開く",
+   "「MACアドレスフィルタリング機能」を <b>使用する</b> にチェック",
+   "家にある端末のMACを1台ずつ登録",
+   "<b>設定</b> を押して保存"
+  ]},
+ {id:"tplink", name:"TP-Link", url:"192.168.0.1", mode:"拒否リストも可",
+  steps:[
+   "ブラウザで <b>192.168.0.1</b>（または tplinkwifi.net）を開く",
+   "<b>詳細設定 → セキュリティ → アクセス制御</b> を開く",
+   "アクセス制御を <b>オン</b> にする",
+   "アクセスモードを <b>ブラックリスト</b> に変更",
+   "締め出したい端末のMACを <b>追加</b>",
+   "保存する"
+  ]},
+ {id:"asus", name:"ASUS", url:"192.168.50.1", mode:"拒否リストも可",
+  steps:[
+   "ブラウザで <b>192.168.50.1</b>（または router.asus.com）を開く",
+   "<b>ワイヤレス → ワイヤレスMACフィルタ</b> を開く",
+   "「MACフィルタを有効にする」を <b>はい</b> に",
+   "MACフィルタモードを <b>拒否</b> に変更",
+   "締め出したい端末のMACを追加",
+   "<b>適用</b> を押す"
+  ]},
+ {id:"iodata", name:"IODATA", url:"192.168.0.1", mode:"許可リスト式",
+  steps:[
+   "ブラウザで <b>192.168.0.1</b> を開いて管理画面にログイン",
+   "<b>詳細設定 → 無線設定 → MACアドレスフィルター</b> を開く",
+   "機能を <b>有効</b> にする",
+   "家にある端末のMACを登録",
+   "設定を保存"
+  ]},
+ {id:"elecom", name:"エレコム", url:"192.168.2.1", mode:"許可リスト式",
+  steps:[
+   "ブラウザで <b>192.168.2.1</b> を開いて管理画面にログイン",
+   "<b>無線設定 → MACアドレスフィルター</b> を開く",
+   "フィルター機能を <b>有効</b> にする",
+   "家にある端末のMACを登録",
+   "設定を保存して再起動"
+  ]},
+ {id:"other", name:"その他・分からない", url:"", mode:"",
+  steps:[
+   "ルーターの管理画面にログイン（本体のシールにアドレスとパスワードが書いてあります）",
+   "<b>MACアドレスフィルタ</b>、<b>アクセス制御</b>、<b>接続制限</b> といった名前の項目を探す",
+   "多くの国内機種は「登録した端末だけ通す」方式です。家の端末を全部登録してください",
+   "海外メーカーは「指定した端末だけ弾く」方式が選べることがあります",
+   "設定後、家の端末が全部繋がるか確認する"
+  ]}
+];
+
+/* ══════ タブ ══════ */
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+    t.classList.add("on");
+    ["list","speed","check","conf"].forEach(v=>{
+      document.getElementById("v-"+v).classList.toggle("hidden", v!==t.dataset.v);
+    });
+  };
+});
+
+/* ══════ 端末一覧 ══════ */
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,c=>(
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function renderList(){
+  const scan=db.scan;
+  const devs=(scan && Array.isArray(scan.devices))?scan.devices:[];
+  document.getElementById("count").textContent = devs.length;
+
+  const sub=document.getElementById("sub");
+  if(scan && devs.length===0){
+    sub.innerHTML="Gistは読めましたが、まだ中身が空です<br>"+
+      "<span style='color:var(--warn)'>PCで Get-HomeNet.ps1 を走らせてください</span>";
+    document.getElementById("scanWhen").textContent=fmtTime(scan.scannedAt);
+  }else if(scan){
+    const known=devs.filter(d=>db.labels[d.mac]).length;
+    const news=devs.length-known;
+    const flg=devs.filter(d=>db.flags[d.mac]).length;
+    let line="名前をつけた端末 "+known+" 台";
+    if(news>0) line+="　<span style='color:var(--warn)'>新しい端末 "+news+" 台</span>";
+    if(flg>0)  line+="　<span style='color:var(--danger)'>🚩 "+flg+" 台</span>";
+    sub.innerHTML="この家のWiFiに繋がっている端末<br>"+line;
+    document.getElementById("scanWhen").textContent=fmtTime(scan.scannedAt);
+    document.getElementById("busHead").textContent="ROUTER  "+(scan.gateway||"");
+  }else{
+    sub.textContent="まだ読み込んでいません";
+  }
+
+  const el=document.getElementById("devices");
+  if(!devs.length){
+    el.innerHTML='<div class="empty">まだ端末の情報がありません。<br>'+
+      'PCで Get-HomeNet.ps1 を走らせてから、<br>上の「読み込む」を押してください。</div>';
+    return;
+  }
+  el.innerHTML=devs.map(d=>{
+    const lb=db.labels[d.mac];
+    const fl=!!db.flags[d.mac];
+    const t=typeOf(lb?lb.type:(d.isRouter?"router":"other"));
+    const name=lb?lb.name:(d.host||"名前のない端末");
+    const ven=vendorOf(d.mac);
+    const cls=fl?"flagged":(lb?"named":"newdev");
+    return '<div class="node '+cls+'">'+
+      '<div class="dev">'+
+        '<div class="dev-top">'+
+          '<span class="dev-icon">'+(fl?"🚩":t.icon)+'</span>'+
+          '<span class="dev-name'+(lb?"":" unset")+'">'+esc(name)+'</span>'+
+          '<span class="dev-type">'+t.label+'</span>'+
+        '</div>'+
+        '<div class="dev-meta">'+
+          '<span><span class="k">IP</span> '+esc(d.ip)+'</span>'+
+          '<span><span class="k">MAC</span> '+esc(d.mac)+'</span>'+
+          (ven?'<span class="dev-vendor">'+esc(ven)+'</span>':'')+
+        '</div>'+
+        (lb&&lb.note?'<div class="dev-meta"><span>'+esc(lb.note)+'</span></div>':'')+
+        '<div class="dev-actions">'+
+          '<button class="mini" onclick="openForm(\''+d.mac+'\')">'+(lb?"名前を変える":"名前をつける")+'</button>'+
+          '<button class="mini" onclick="toggleFlag(\''+d.mac+'\')">'+(fl?"印を外す":"🚩 要注意にする")+'</button>'+
+        '</div>'+
+        (fl?guideHtml(d.mac):'')+
+      '</div></div>';
+  }).join("");
+}
+
+/* 要注意フラグ */
+function toggleFlag(mac){
+  if(db.flags[mac]) delete db.flags[mac];
+  else db.flags[mac]=true;
+  save(); renderList(); updateScore();
+}
+
+/* 締め出しガイド */
+let guideMaker={};
+function guideHtml(mac){
+  const sel=guideMaker[mac]||"";
+  const g=GUIDES.find(x=>x.id===sel);
+  return '<div class="guide">'+
+    '<div class="guide-q">この端末を締め出す — ルーターはどれですか?</div>'+
+    '<div class="maker-row">'+
+      GUIDES.map(x=>'<button class="maker'+(x.id===sel?" on":"")+
+        '" onclick="pickMaker(\''+mac+'\',\''+x.id+'\')">'+x.name+'</button>').join("")+
+    '</div>'+
+    (g?
+      '<div class="steps">'+
+        '<div class="steps-head">'+
+          (g.url?'<a class="steps-url" href="http://'+g.url+'" target="_blank" rel="noopener">'+g.url+'</a>':'<span style="font-size:.72rem;color:var(--dim)">本体のシールを確認</span>')+
+          (g.mode?'<span class="steps-mode">'+g.mode+'</span>':'')+
+        '</div>'+
+        '<ol>'+g.steps.map(s=>'<li>'+s+'</li>').join("")+'</ol>'+
+        '<button class="mini copy-mac" onclick="copyMac(\''+mac+'\',this)">MACをコピー</button>'+
+        '<div class="steps-warn">'+
+          '<b>知っておいてください。</b> MACアドレスは書き換えられるので、'+
+          'この方法で防げるのは「うっかり繋がった端末」までです。'+
+          '本当に見知らぬ端末が入り込んでいるなら、'+
+          '<b>WiFiのパスワードを変えるのが確実</b>です。'+
+          '家の端末を全部つなぎ直す手間はありますが、一発で締め出せます。'+
+        '</div>'+
+      '</div>'
+    :'')+
+  '</div>';
+}
+function pickMaker(mac,id){
+  guideMaker[mac]=(guideMaker[mac]===id)?"":id;
+  renderList();
+}
+function copyMac(mac,btn){
+  const done=()=>{ btn.textContent="コピーしました"; setTimeout(()=>btn.textContent="MACをコピー",1500); };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(mac).then(done).catch(()=>{});
+  }else{
+    const ta=document.createElement("textarea");
+    ta.value=mac; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){}
+    document.body.removeChild(ta);
+  }
+}
+
+function fmtTime(iso){
+  if(!iso) return "—";
+  try{
+    const d=new Date(iso);
+    const p=n=>String(n).padStart(2,"0");
+    return (d.getMonth()+1)+"/"+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes());
+  }catch(e){ return "—"; }
+}
+
+let editingMac=null;
+function openForm(mac){
+  editingMac=mac;
+  const dev=(db.scan.devices||[]).find(d=>d.mac===mac)||{};
+  const lb=db.labels[mac]||{name:dev.host||"",type:dev.isRouter?"router":"other",note:""};
+  document.getElementById("form").innerHTML=
+    '<div class="sect-label">'+esc(mac)+'</div>'+
+    '<div class="field"><label>名前</label>'+
+      '<input id="f-name" value="'+esc(lb.name)+'" placeholder="まなみのiPhone"></div>'+
+    '<div class="field"><label>種類</label><select id="f-type">'+
+      TYPES.map(t=>'<option value="'+t.id+'"'+(t.id===lb.type?" selected":"")+'>'+t.icon+' '+t.label+'</option>').join("")+
+    '</select></div>'+
+    '<div class="field"><label>メモ</label>'+
+      '<input id="f-note" value="'+esc(lb.note||"")+'" placeholder="寝室のやつ／有線 など"></div>'+
+    '<div class="btn-row">'+
+      '<button class="btn ghost" onclick="closeForm()">やめる</button>'+
+      '<button class="btn" onclick="saveLabel()">保存する</button>'+
+    '</div>'+
+    (db.labels[mac]?'<button class="btn ghost" style="margin-top:9px" onclick="clearLabel()">名前を消す</button>':'');
+  document.getElementById("form").classList.remove("hidden");
+  document.getElementById("f-name").focus();
+}
+function closeForm(){
+  document.getElementById("form").classList.add("hidden");
+  editingMac=null;
+}
+function saveLabel(){
+  const name=document.getElementById("f-name").value.trim();
+  if(!name){ document.getElementById("f-name").focus(); return; }
+  db.labels[editingMac]={
+    name,
+    type:document.getElementById("f-type").value,
+    note:document.getElementById("f-note").value.trim()
+  };
+  save(); closeForm(); renderList(); updateScore();
+}
+function clearLabel(){
+  delete db.labels[editingMac];
+  save(); closeForm(); renderList(); updateScore();
+}
+
+/* ══════ Gistから読み込み ══════ */
+document.getElementById("pullBtn").onclick=pullGist;
+async function pullGist(){
+  const btn=document.getElementById("pullBtn");
+  const c=db.conf;
+  if(!c.gist){ alert("設定タブで Gist ID を入れてください。"); return; }
+  btn.disabled=true; btn.textContent="…";
+  try{
+    const h={Accept:"application/vnd.github+json"};
+    if(c.token) h.Authorization="Bearer "+c.token;
+    const r=await fetch("https://api.github.com/gists/"+c.gist,{headers:h,cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const j=await r.json();
+    const f=j.files[c.file||"homenet.json"];
+    if(!f) throw new Error("ファイルが見つかりません");
+    let content=f.content;
+    if(f.truncated && f.raw_url){
+      content=await (await fetch(f.raw_url,{cache:"no-store"})).text();
+    }
+    db.scan=JSON.parse(content);
+    save(); renderList(); updateScore();
+    btn.textContent="読み込む";
+  }catch(e){
+    alert("読み込めませんでした。\n"+e.message+"\n\nGist ID とトークンを確認してください。");
+    btn.textContent="読み込む";
+  }
+  btn.disabled=false;
+}
+
+/* ══════ 設定 ══════ */
+function loadConf(){
+  document.getElementById("c-gist").value=db.conf.gist||"";
+  document.getElementById("c-token").value=db.conf.token||"";
+  document.getElementById("c-file").value=db.conf.file||"homenet.json";
+  document.getElementById("c-router").value=db.conf.router||"192.168.1.1";
+}
+document.getElementById("c-save").onclick=()=>{
+  db.conf.gist=document.getElementById("c-gist").value.trim();
+  db.conf.token=document.getElementById("c-token").value.trim();
+  db.conf.file=document.getElementById("c-file").value.trim()||"homenet.json";
+  save();
+  document.getElementById("c-save").textContent="保存しました";
+  setTimeout(()=>document.getElementById("c-save").textContent="保存する",1500);
+};
+document.getElementById("c-rsave").onclick=()=>{
+  db.conf.router=document.getElementById("c-router").value.trim();
+  save();
+  document.getElementById("c-rsave").textContent="保存しました";
+  setTimeout(()=>document.getElementById("c-rsave").textContent="保存する",1500);
+};
+document.getElementById("c-open").onclick=()=>{
+  const r=document.getElementById("c-router").value.trim()||"192.168.1.1";
+  window.open("http://"+r,"_blank");
+};
+
+/* サンプル */
+document.getElementById("c-demo").onclick=()=>{
+  db.scan={
+    scannedAt:new Date().toISOString(), subnet:"192.168.1.0/24",
+    gateway:"192.168.1.1", myIp:"192.168.1.20", count:8,
+    devices:[
+      {ip:"192.168.1.1",  mac:"9C:9C:1D:00:11:22", host:"aterm.me", isRouter:true},
+      {ip:"192.168.1.5",  mac:"A4:5E:60:33:44:55", host:"", isRouter:false},
+      {ip:"192.168.1.6",  mac:"F0:18:98:66:77:88", host:"", isRouter:false},
+      {ip:"192.168.1.9",  mac:"1C:AB:A7:99:AA:BB", host:"", isRouter:false},
+      {ip:"192.168.1.12", mac:"BC:60:A7:CC:DD:EE", host:"", isRouter:false},
+      {ip:"192.168.1.15", mac:"98:B6:E9:11:22:33", host:"", isRouter:false},
+      {ip:"192.168.1.20", mac:"2C:56:DC:44:55:66", host:"MANAMI-PC", isRouter:false},
+      {ip:"192.168.1.31", mac:"74:C2:46:77:88:99", host:"", isRouter:false}
+    ]
+  };
+  save(); renderList(); updateScore();
+  document.querySelector('.tab[data-v="list"]').click();
+};
+
+/* ══════ 速度テスト ══════ */
+const CF="https://speed.cloudflare.com/__down?bytes=";
+async function measurePing(n){
+  const t=[];
+  for(let i=0;i<n;i++){
+    const t0=performance.now();
+    await fetch(CF+"0&r="+Math.random(),{cache:"no-store"});
+    t.push(performance.now()-t0);
+  }
+  t.sort((a,b)=>a-b);
+  return {ping:t[0], jit:t[t.length-1]-t[0]};
+}
+async function measureDown(bytes){
+  const t0=performance.now();
+  const r=await fetch(CF+bytes+"&r="+Math.random(),{cache:"no-store"});
+  const b=await r.blob();
+  const sec=(performance.now()-t0)/1000;
+  return (b.size*8)/sec/1e6;
+}
+document.getElementById("spGo").onclick=async()=>{
+  const btn=document.getElementById("spGo"), num=document.getElementById("spNum");
+  const phase=document.getElementById("spPhase"), track=document.getElementById("spTrack");
+  btn.disabled=true; btn.textContent="計測中…"; num.classList.remove("idle");
+  ["spPing","spJit","spDown"].forEach(id=>document.getElementById(id).textContent="--");
+  try{
+    phase.textContent="応答の速さを見ています"; track.style.width="15%";
+    const p=await measurePing(6);
+    document.getElementById("spPing").textContent=Math.round(p.ping)+" ms";
+    document.getElementById("spJit").textContent=Math.round(p.jit)+" ms";
+    const steps=[1e6,5e6,15e6];
+    let best=0,i=0;
+    for(const s of steps){
+      i++;
+      phase.textContent="データを受け取っています（"+i+"/"+steps.length+"）";
+      track.style.width=(15+i/steps.length*85)+"%";
+      best=Math.max(best,await measureDown(s));
+      num.textContent=best.toFixed(1);
+    }
+    document.getElementById("spDown").textContent=best.toFixed(1);
+    phase.textContent="計測が終わりました";
+  }catch(e){
+    num.textContent="--"; num.classList.add("idle");
+    phase.textContent="計測できませんでした。ネットワークを確認してください。";
+    track.style.width="0";
+  }
+  btn.disabled=false; btn.textContent="もう一度 計測する";
+};
+
+/* ══════ 診断 ══════ */
+const CHECKS=[
+  {g:"かならず確認したいこと", pt:16, items:[
+    {id:"wpa",  t:"WiFiの暗号化が WPA3 か WPA2 になっている",
+     w:"WEP や暗号化なしだと、電波が届く範囲から中身を読まれる可能性があります。"},
+    {id:"admin",t:"ルーターの管理画面のパスワードを、初期値から変えた",
+     w:"機種ごとの初期パスワードは公開されています。ここが一番の入口です。"},
+    {id:"pass", t:"WiFiのパスワードが12文字以上ある",
+     w:"短いパスワードは、総当たりで破られる時間が現実的な長さになります。"},
+  ]},
+  {g:"できれば確認したいこと", pt:12, items:[
+    {id:"fw",   t:"ルーターのファームウェアを半年以内に更新した",
+     w:"見つかった弱点は更新で塞がれます。自動更新があるならONに。"},
+    {id:"wps",  t:"WPS（ボタン一発の接続）を無効にした",
+     w:"便利ですが、暗証番号を突破される既知の弱点があります。"},
+    {id:"wan",  t:"外出先からルーターを操作する機能を無効にした",
+     w:"使っていないなら閉じておくのが安全です。"},
+  ]},
+  {g:"余裕があれば", pt:4, items:[
+    {id:"guest",t:"来客用にゲストネットワークを分けている",
+     w:"友達に教えるのが別のパスワードになり、家の中の端末と隔てられます。"},
+    {id:"upnp", t:"使っていないなら UPnP を無効にした",
+     w:"アプリが勝手に外向きの穴を開けられる仕組みです。"},
+    {id:"ssid", t:"WiFiの名前に本名や部屋番号を入れていない",
+     w:"電波の名前は近所から見えます。誰の家かが分かってしまいます。"},
+    {id:"watch",t:"見覚えのない端末が繋がっていないか、ときどき見ている",
+     w:"端末タブがその役目です。名前のない端末が増えていたら要確認。"},
+  ]},
+];
+function renderChecks(){
+  document.getElementById("checks").innerHTML=CHECKS.map(g=>
+    '<div class="chk-group"><div class="chk-head">'+g.g+'</div>'+
+    g.items.map(it=>{
+      const on=!!db.checks[it.id];
+      return '<div class="chk'+(on?" on":"")+'" onclick="toggleChk(\''+it.id+'\')">'+
+        '<div class="chk-box">'+(on?"✓":"")+'</div>'+
+        '<div class="chk-body"><div class="chk-title">'+it.t+'</div>'+
+        '<div class="chk-why">'+it.w+'</div></div>'+
+        '<div class="chk-pt">'+g.pt+'</div></div>';
+    }).join("")+'</div>').join("");
+  updateScore();
+}
+function toggleChk(id){ db.checks[id]=!db.checks[id]; save(); renderChecks(); }
+function updateScore(){
+  let s=0;
+  CHECKS.forEach(g=>g.items.forEach(it=>{ if(db.checks[it.id]) s+=g.pt; }));
+  const devs=(db.scan && Array.isArray(db.scan.devices))?db.scan.devices:[];
+  const unnamed=devs.filter(d=>!db.labels[d.mac]).length;
+  const flagged=devs.filter(d=>db.flags[d.mac]).length;
+  const num=document.getElementById("scNum"), bar=document.getElementById("scBar");
+  const lab=document.getElementById("scLabel");
+  num.textContent=s; bar.style.width=s+"%";
+  let col,msg;
+  if(s>=80){ col="var(--ok)"; msg="よく守られています"; }
+  else if(s>=50){ col="var(--warn)"; msg="あと少し手を入れられます"; }
+  else if(s>0){ col="var(--danger)"; msg="気になるところが残っています"; }
+  else { col="var(--dim)"; msg="まだ何も確認していません"; }
+  if(unnamed>0) msg+="<br>名前のついていない端末が "+unnamed+" 台あります";
+  if(flagged>0) msg+="<br><span style='color:var(--danger)'>🚩 要注意の端末が "+flagged+" 台あります</span>";
+  num.style.color=col; bar.style.background=col; lab.style.color=col;
+  lab.innerHTML=msg;
+}
+
+/* ══════ 起動 ══════ */
+loadConf();
+renderList();
+renderChecks();
+if(db.conf.gist) pullGist();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+}
+</script>
+</body>
+</html>
