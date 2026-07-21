@@ -81,6 +81,27 @@
   .node.flagged::after{border-color:var(--danger);background:var(--danger);
     box-shadow:0 0 10px rgba(229,113,111,.6);}
 
+  /* 登録済み・いまは未接続 */
+  .node.offline::after{border-color:#33415c;background:#1b2436;box-shadow:none;}
+  .node.offline .dev{background:#151c2b;border-color:#242f45;}
+  .node.offline .dev-name{color:#6f7d96;}
+  .node.offline .dev-icon{opacity:.45;}
+  .node.offline .dev-meta{color:#55627a;}
+  .node.offline .dev-meta .k{color:#414d63;}
+  .node.offline .dev-type{color:#4d596f;border-color:#242f45;}
+  .node.offline .mini{border-color:#242f45;color:#6f7d96;}
+  .last-seen{font-family:'JetBrains Mono',monospace;font-size:.66rem;
+    color:#55627a;letter-spacing:.04em;}
+  .group-head{display:flex;align-items:center;gap:9px;margin:22px 0 12px;}
+  .group-head:first-child{margin-top:0;}
+  .group-title{font-family:'Space Grotesk',sans-serif;font-size:.63rem;
+    letter-spacing:.26em;text-transform:uppercase;color:var(--dim);}
+  .group-count{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--dim);}
+  .group-line{flex:1;height:1px;background:var(--line);}
+  .dot-live{width:6px;height:6px;border-radius:50%;background:var(--signal);
+    box-shadow:0 0 8px rgba(106,169,255,.8);}
+  .dot-off{width:6px;height:6px;border-radius:50%;background:#33415c;}
+
   /* 締め出しガイド */
   .guide{margin-top:12px;border-top:1px solid var(--line);padding-top:13px;}
   .guide-q{font-size:.72rem;color:var(--dim);letter-spacing:.1em;margin-bottom:9px;}
@@ -289,7 +310,7 @@
 /* ══════ 保存 ══════ */
 const KEY="home-net-v2";
 let db={ conf:{gist:"",token:"",file:"homenet.json",router:"192.168.1.1"},
-         labels:{}, flags:{}, checks:{}, scan:null };
+         labels:{}, flags:{}, checks:{}, scan:null, known:{} };
 try{ const r=localStorage.getItem(KEY); if(r) db=Object.assign(db,JSON.parse(r)); }catch(e){}
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(db)); }catch(e){} }
 
@@ -452,63 +473,123 @@ function esc(s){
     {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
+/* スキャン結果を「家の名簿」に合流させる */
+function mergeScan(){
+  if(!db.scan || !Array.isArray(db.scan.devices)) return;
+  const t = db.scan.scannedAt || new Date().toISOString();
+  db.scan.devices.forEach(d=>{
+    const k = db.known[d.mac] || { firstSeen: t };
+    k.ip   = d.ip;
+    k.host = d.host || k.host || "";
+    if(d.isRouter) k.isRouter = true;
+    k.lastSeen = t;
+    db.known[d.mac] = k;
+  });
+  save();
+}
+
+const ipNum = ip => String(ip||"").split(".").reduce((a,b)=>a*256+(parseInt(b,10)||0),0);
+
+function rosterOf(){
+  const online = new Set(
+    (db.scan && Array.isArray(db.scan.devices)) ? db.scan.devices.map(d=>d.mac) : []
+  );
+  return Object.keys(db.known).map(mac=>{
+    const k = db.known[mac];
+    return { mac, ip:k.ip, host:k.host, isRouter:!!k.isRouter,
+             lastSeen:k.lastSeen, online:online.has(mac) };
+  }).sort((a,b)=> ipNum(a.ip)-ipNum(b.ip));
+}
+
+function devCard(d){
+  const lb=db.labels[d.mac];
+  const fl=!!db.flags[d.mac];
+  const t=typeOf(lb?lb.type:(d.isRouter?"router":"other"));
+  const name=lb?lb.name:(d.host||"名前のない端末");
+  const ven=vendorOf(d.mac);
+  let cls = d.online ? (fl?"flagged":(lb?"named":"newdev")) : "offline";
+  if(!d.online && fl) cls = "offline flagged";
+  return '<div class="node '+cls+'">'+
+    '<div class="dev">'+
+      '<div class="dev-top">'+
+        '<span class="dev-icon">'+(fl?"🚩":t.icon)+'</span>'+
+        '<span class="dev-name'+(lb||!d.online?"":" unset")+'">'+esc(name)+'</span>'+
+        '<span class="dev-type">'+t.label+'</span>'+
+      '</div>'+
+      '<div class="dev-meta">'+
+        '<span><span class="k">IP</span> '+esc(d.ip)+'</span>'+
+        '<span><span class="k">MAC</span> '+esc(d.mac)+'</span>'+
+        (ven?'<span class="dev-vendor">'+esc(ven)+'</span>':'')+
+      '</div>'+
+      (d.online?'':'<div class="dev-meta"><span class="last-seen">最終確認 '+fmtTime(d.lastSeen)+'</span></div>')+
+      (lb&&lb.note?'<div class="dev-meta"><span>'+esc(lb.note)+'</span></div>':'')+
+      '<div class="dev-actions">'+
+        '<button class="mini" onclick="openForm(\''+d.mac+'\')">'+(lb?"名前を変える":"名前をつける")+'</button>'+
+        '<button class="mini" onclick="toggleFlag(\''+d.mac+'\')">'+(fl?"印を外す":"🚩 要注意にする")+'</button>'+
+        (d.online?'':'<button class="mini" onclick="forgetDev(\''+d.mac+'\')">台帳から消す</button>')+
+      '</div>'+
+      (fl?guideHtml(d.mac):'')+
+    '</div></div>';
+}
+
 function renderList(){
   const scan=db.scan;
-  const devs=(scan && Array.isArray(scan.devices))?scan.devices:[];
-  document.getElementById("count").textContent = devs.length;
+  const roster=rosterOf();
+  const live=roster.filter(d=>d.online);
+  const off =roster.filter(d=>!d.online);
+
+  document.getElementById("count").textContent = live.length;
 
   const sub=document.getElementById("sub");
-  if(scan && devs.length===0){
-    sub.innerHTML="Gistは読めましたが、まだ中身が空です<br>"+
-      "<span style='color:var(--warn)'>PCで Get-HomeNet.ps1 を走らせてください</span>";
-    document.getElementById("scanWhen").textContent=fmtTime(scan.scannedAt);
-  }else if(scan){
-    const known=devs.filter(d=>db.labels[d.mac]).length;
-    const news=devs.length-known;
-    const flg=devs.filter(d=>db.flags[d.mac]).length;
-    let line="名前をつけた端末 "+known+" 台";
+  if(!scan && !roster.length){
+    sub.textContent="まだ読み込んでいません";
+  }else{
+    const named=roster.filter(d=>db.labels[d.mac]).length;
+    const news =live.filter(d=>!db.labels[d.mac]).length;
+    const flg  =roster.filter(d=>db.flags[d.mac]).length;
+    let line="登録済み "+roster.length+" 台　名前あり "+named+" 台";
     if(news>0) line+="　<span style='color:var(--warn)'>新しい端末 "+news+" 台</span>";
     if(flg>0)  line+="　<span style='color:var(--danger)'>🚩 "+flg+" 台</span>";
-    sub.innerHTML="この家のWiFiに繋がっている端末<br>"+line;
-    document.getElementById("scanWhen").textContent=fmtTime(scan.scannedAt);
-    document.getElementById("busHead").textContent="ROUTER  "+(scan.gateway||"");
-  }else{
-    sub.textContent="まだ読み込んでいません";
+    sub.innerHTML="いま繋がっている端末<br>"+line;
+    if(scan){
+      document.getElementById("scanWhen").textContent=fmtTime(scan.scannedAt);
+      document.getElementById("busHead").textContent="ROUTER  "+(scan.gateway||"");
+    }
   }
 
   const el=document.getElementById("devices");
-  if(!devs.length){
+  if(!roster.length){
     el.innerHTML='<div class="empty">まだ端末の情報がありません。<br>'+
       'PCで Get-HomeNet.ps1 を走らせてから、<br>上の「読み込む」を押してください。</div>';
     return;
   }
-  el.innerHTML=devs.map(d=>{
-    const lb=db.labels[d.mac];
-    const fl=!!db.flags[d.mac];
-    const t=typeOf(lb?lb.type:(d.isRouter?"router":"other"));
-    const name=lb?lb.name:(d.host||"名前のない端末");
-    const ven=vendorOf(d.mac);
-    const cls=fl?"flagged":(lb?"named":"newdev");
-    return '<div class="node '+cls+'">'+
-      '<div class="dev">'+
-        '<div class="dev-top">'+
-          '<span class="dev-icon">'+(fl?"🚩":t.icon)+'</span>'+
-          '<span class="dev-name'+(lb?"":" unset")+'">'+esc(name)+'</span>'+
-          '<span class="dev-type">'+t.label+'</span>'+
-        '</div>'+
-        '<div class="dev-meta">'+
-          '<span><span class="k">IP</span> '+esc(d.ip)+'</span>'+
-          '<span><span class="k">MAC</span> '+esc(d.mac)+'</span>'+
-          (ven?'<span class="dev-vendor">'+esc(ven)+'</span>':'')+
-        '</div>'+
-        (lb&&lb.note?'<div class="dev-meta"><span>'+esc(lb.note)+'</span></div>':'')+
-        '<div class="dev-actions">'+
-          '<button class="mini" onclick="openForm(\''+d.mac+'\')">'+(lb?"名前を変える":"名前をつける")+'</button>'+
-          '<button class="mini" onclick="toggleFlag(\''+d.mac+'\')">'+(fl?"印を外す":"🚩 要注意にする")+'</button>'+
-        '</div>'+
-        (fl?guideHtml(d.mac):'')+
-      '</div></div>';
-  }).join("");
+
+  let html="";
+  if(live.length){
+    html+='<div class="group-head"><span class="dot-live"></span>'+
+      '<span class="group-title">接続中</span>'+
+      '<span class="group-count">'+live.length+'</span>'+
+      '<span class="group-line"></span></div>'+
+      live.map(devCard).join("");
+  }
+  if(off.length){
+    html+='<div class="group-head"><span class="dot-off"></span>'+
+      '<span class="group-title">登録済み・いまは未接続</span>'+
+      '<span class="group-count">'+off.length+'</span>'+
+      '<span class="group-line"></span></div>'+
+      off.map(devCard).join("");
+  }
+  el.innerHTML=html;
+}
+
+function forgetDev(mac){
+  const lb=db.labels[mac];
+  const nm=lb?lb.name:mac;
+  if(!confirm("「"+nm+"」を台帳から消します。\n次に繋がったときは、また新しい端末として出てきます。")) return;
+  delete db.known[mac];
+  delete db.labels[mac];
+  delete db.flags[mac];
+  save(); renderList(); updateScore();
 }
 
 /* 要注意フラグ */
@@ -576,7 +657,7 @@ function fmtTime(iso){
 let editingMac=null;
 function openForm(mac){
   editingMac=mac;
-  const dev=(db.scan.devices||[]).find(d=>d.mac===mac)||{};
+  const dev=db.known[mac]||{};
   const lb=db.labels[mac]||{name:dev.host||"",type:dev.isRouter?"router":"other",note:""};
   document.getElementById("form").innerHTML=
     '<div class="sect-label">'+esc(mac)+'</div>'+
@@ -634,6 +715,7 @@ async function pullGist(){
       content=await (await fetch(f.raw_url,{cache:"no-store"})).text();
     }
     db.scan=JSON.parse(content);
+    mergeScan();
     save(); renderList(); updateScore();
     btn.textContent="読み込む";
   }catch(e){
@@ -685,6 +767,7 @@ document.getElementById("c-demo").onclick=()=>{
       {ip:"192.168.1.31", mac:"74:C2:46:77:88:99", host:"", isRouter:false}
     ]
   };
+  mergeScan();
   save(); renderList(); updateScore();
   document.querySelector('.tab[data-v="list"]').click();
 };
@@ -783,7 +866,7 @@ function toggleChk(id){ db.checks[id]=!db.checks[id]; save(); renderChecks(); }
 function updateScore(){
   let s=0;
   CHECKS.forEach(g=>g.items.forEach(it=>{ if(db.checks[it.id]) s+=g.pt; }));
-  const devs=(db.scan && Array.isArray(db.scan.devices))?db.scan.devices:[];
+  const devs=rosterOf();
   const unnamed=devs.filter(d=>!db.labels[d.mac]).length;
   const flagged=devs.filter(d=>db.flags[d.mac]).length;
   const num=document.getElementById("scNum"), bar=document.getElementById("scBar");
@@ -802,6 +885,7 @@ function updateScore(){
 
 /* ══════ 起動 ══════ */
 loadConf();
+mergeScan();
 renderList();
 renderChecks();
 if(db.conf.gist) pullGist();

@@ -1,5 +1,5 @@
 /* Home Net 🛜 Service Worker */
-const CACHE = "home-net-v2";
+const CACHE = "home-net-v3";
 const ASSETS = [
   "./",
   "./index.html",
